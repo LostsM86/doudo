@@ -2,23 +2,50 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-APP="任务喵.app"
+SOURCE="$PWD/apps/macos"
+DIST="$PWD/dist"
+APP="$DIST/任务喵.app"
 BIN="PetTodo"
+LOCK="$DIST/.build-lock"
+STAGE=""
 
-rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/web"
+mkdir -p "$DIST"
+if ! mkdir "$LOCK"; then
+  printf 'Cannot acquire the build lock: %s\n' "$LOCK" >&2
+  exit 1
+fi
 
-cp native/Info.plist "$APP/Contents/Info.plist"
-cp native/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
-rm -rf "$APP/Contents/Resources/web"
-mkdir -p "$APP/Contents/Resources/web"
-cp -R web/. "$APP/Contents/Resources/web/"
+cleanup() {
+  if [[ -n "$STAGE" ]]; then
+    if [[ -e "$STAGE/previous.app" && ! -e "$APP" ]]; then
+      if ! mv "$STAGE/previous.app" "$APP"; then
+        printf 'Previous app is kept at %s/previous.app\n' "$STAGE" >&2
+        rmdir "$LOCK"
+        return 1
+      fi
+    fi
+    rm -r -- "$STAGE"
+  fi
+  rmdir "$LOCK"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+STAGE=$(mktemp -d "$DIST/.build.XXXXXX")
+BUNDLE="$STAGE/任务喵.app"
+mkdir -p "$BUNDLE/Contents/MacOS"
+cp "$SOURCE/Info.plist" "$BUNDLE/Contents/Info.plist"
+ditto "$SOURCE/Resources" "$BUNDLE/Contents/Resources"
 
 swiftc -O -target arm64-apple-macos13.0 \
-  -o "$APP/Contents/MacOS/$BIN" \
-  native/main.swift \
+  -o "$BUNDLE/Contents/MacOS/$BIN" \
+  "$SOURCE/Sources/main.swift" \
   -framework Cocoa -framework WebKit -framework QuartzCore
 
-codesign --force --sign - "$APP" >/dev/null 2>&1 || true
-
-echo "built: $(pwd)/$APP"
+codesign --force --sign - "$BUNDLE"
+if [[ -e "$APP" ]]; then
+  mv "$APP" "$STAGE/previous.app"
+fi
+mv "$BUNDLE" "$APP"
+printf 'built: %s\n' "$APP"

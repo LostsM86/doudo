@@ -18,18 +18,13 @@ doudo 从「任务喵」桌面宠物待办演进而来，目标是让待办能�
 
 ```bash
 ./build.sh
-open '任务喵.app'
+open 'dist/任务喵.app'
 ```
 
-构建脚本使用 `swiftc`，生成的应用位于仓库根目录。退出应用可使用菜单栏的「退出 任务喵」。
+退出应用可使用菜单栏的「退出 任务喵」。应用在当前用户的 `~/Library/Application Support/PetTodo/data.json` 中保存待办、周报和设置。
 
-## 源码和数据
+## 参与开发
 
-| 目录 | 内容 |
-| --- | --- |
-| `native/` | Swift 原生窗口、菜单栏、提醒、存储与 WebKit 桥接 |
-| `web/` | 待办界面、宠物交互、周报逻辑和宠物素材 |
-| `tools/` | 可独立运行的 Swift 图片处理工具 |
-| `build/icon.png` | 应用图标的 PNG 素材，打包使用 `native/AppIcon.icns` |
-
-应用在当前用户的 `~/Library/Application Support/PetTodo/data.json` 中保存待办、周报和设置。
+- [开发说明](docs/development.md)涵盖源码目录、WebKit 桥接和检查方式。
+- [贡献指南](CONTRIBUTING.md)提供本地验证与提交流程。
+- [AGENTS.md](AGENTS.md)为在本仓库工作的代码代理提供入口和约定。
