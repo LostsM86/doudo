@@ -37,11 +37,15 @@ BUNDLE="$STAGE/任务喵.app"
 mkdir -p "$BUNDLE/Contents/MacOS"
 cp "$SOURCE/Info.plist" "$BUNDLE/Contents/Info.plist"
 ditto "$SOURCE/Resources" "$BUNDLE/Contents/Resources"
+ditto "$PWD/apps/shared/web" "$BUNDLE/Contents/Resources/web"
 
-swiftc -O -target arm64-apple-macos13.0 \
-  -o "$BUNDLE/Contents/MacOS/$BIN" \
-  "$SOURCE/Sources/main.swift" \
-  -framework Cocoa -framework WebKit -framework QuartzCore
+for arch in arm64 x86_64; do
+  swiftc -O -target "${arch}-apple-macos13.0" \
+    -o "$STAGE/PetTodo-$arch" \
+    "$SOURCE/Sources/main.swift" \
+    -framework Cocoa -framework WebKit -framework QuartzCore
+done
+lipo -create "$STAGE/PetTodo-arm64" "$STAGE/PetTodo-x86_64" -output "$BUNDLE/Contents/MacOS/$BIN"
 
 codesign --force --sign - "$BUNDLE"
 if [[ -e "$APP" ]]; then

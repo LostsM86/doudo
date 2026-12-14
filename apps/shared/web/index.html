@@ -12,6 +12,7 @@
     --cat:#96a9ba;
     --study:#7c8fd9;
     --work:#e9964e;
+    --life:#478971;
     --cream:#fffaf4;
     --card-shadow:0 14px 34px rgba(120,96,70,.22), 0 3px 8px rgba(90,70,50,.08);
   }
@@ -30,7 +31,8 @@
     background:linear-gradient(160deg,#fffdf9 0%,#fff8ef 55%,#fdf4ea 100%);
     border:1px solid rgba(255,255,255,.9);
     box-shadow:var(--card-shadow);
-    overflow:hidden;
+    /* The list scrolls inside .body. Keep the shell from scrolling during resize or focus changes. */
+    overflow:clip;
     transition:opacity .18s ease, transform .18s ease;
   }
   .card::before{
@@ -39,16 +41,15 @@
     pointer-events:none;
   }
   #app.collapsed .card{opacity:0;pointer-events:none;transform:scale(.94)}
+  .topbar,.tabs,.footer{flex-shrink:0}
 
   /* ---------- header ---------- */
   .topbar{display:flex;align-items:center;gap:10px;padding:10px 12px 4px;cursor:grab;position:relative;z-index:3}
   .topbar:active{cursor:grabbing}
-  .pets{display:flex;align-items:flex-end;flex:none;min-width:96px}
-  .pet{flex:none;display:block;line-height:0}
-  .pet svg{display:block;overflow:visible;filter:drop-shadow(0 1.5px 2px rgba(130,100,70,.28))}
-  .topbar .pet.cat-photo{height:54px;width:auto;animation:none;filter:drop-shadow(0 2px 3px rgba(90,75,60,.32))}
-  .topbar .pet.dog{margin-left:-12px}
-  .topbar .pet.dog svg{width:55px;height:55px;filter:drop-shadow(0 2px 2.2px rgba(120,92,62,.38))}
+  .header-cat-photo{
+    flex:none;display:block;width:54px;height:54px;border-radius:14px;
+    object-fit:cover;box-shadow:0 2px 4px rgba(90,75,60,.15);
+  }
 
   .head-info{flex:1;min-width:0;padding-bottom:2px}
   .head-date{font-size:11px;color:var(--muted);letter-spacing:.4px}
@@ -72,7 +73,7 @@
   .tab.active{background:#fff;color:#4a423b;font-weight:600;box-shadow:0 1px 3px rgba(120,95,70,.14)}
 
   /* ---------- body ---------- */
-  .body{flex:1;overflow-y:auto;overflow-x:hidden;padding:0 2px 4px}
+  .body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 2px 4px}
   .body::-webkit-scrollbar{width:6px}
   .body::-webkit-scrollbar-thumb{background:#e7dbcd;border-radius:3px}
   .body::-webkit-scrollbar-track{background:transparent}
@@ -88,8 +89,7 @@
     border:none;background:transparent;border-radius:8px;padding:5px 9px;font-size:11.5px;
     color:#94897e;cursor:pointer;font-family:inherit;transition:.15s;
   }
-  .seg button.on[data-section="study"]{background:#fff;color:var(--study);font-weight:600;box-shadow:0 1px 2px rgba(120,100,80,.12)}
-  .seg button.on[data-section="work"]{background:#fff;color:var(--work);font-weight:600;box-shadow:0 1px 2px rgba(120,100,80,.12)}
+  .seg button.on{background:#fff;color:var(--section-color);font-weight:600;box-shadow:0 1px 2px rgba(120,100,80,.12)}
   #todoInput{
     flex:1;min-width:0;border:none;outline:none;background:#fff;border-radius:10px;
     padding:8px 10px;font-size:12.5px;font-family:inherit;color:var(--ink);
@@ -237,7 +237,7 @@
 
   /* ---------- footer ---------- */
   .footer{
-    display:flex;align-items:center;gap:8px;padding:7px 24px 9px 12px;
+    display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;padding:7px 24px 9px 12px;
     border-top:1px solid var(--line);font-size:10.5px;color:#9c9085;background:rgba(255,252,247,.6);
   }
   .foot-item{display:flex;align-items:center;gap:3px;white-space:nowrap}
@@ -245,28 +245,89 @@
     border:none;background:transparent;font-family:inherit;font-size:10.5px;color:#7f746a;
     outline:none;cursor:pointer;padding:2px 0;
   }
+  .footer select:focus-visible{outline:2px solid var(--study);outline-offset:2px}
   .footer .report-hint{margin-left:auto;color:#bdb1a6}
 
   /* ---------- mini ---------- */
   .mini{
     position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;
-    padding-bottom:4px;opacity:0;pointer-events:none;transition:opacity .2s ease .05s;cursor:pointer;
+    opacity:0;pointer-events:none;transition:opacity .2s ease .05s;cursor:pointer;
   }
   #app.collapsed .mini{opacity:1;pointer-events:auto}
-  .mini-stage{position:relative;width:110px;height:102px;display:flex;align-items:flex-end;justify-content:center}
+  .mini-content{
+    position:relative;flex:none;width:192px;height:126px;padding-bottom:4px;
+    display:flex;align-items:flex-end;justify-content:center;
+    transform:scale(var(--pet-scale,1));transform-origin:center bottom;
+  }
+  .mini-stage{position:relative;width:100%;height:102px;display:flex;align-items:flex-end;justify-content:center}
+  #app.collapsed .mini-stage{animation:catbreathe 4.4s ease-in-out infinite;transform-origin:50% 100%}
+  #app.collapsed .mini[data-phase="sleeping"] .mini-stage{animation-duration:5.8s}
+  .mini-pose{position:absolute;inset:0;transform-origin:calc(50% + 4px) 100%}
   .mini-cat{
     position:absolute;left:50%;bottom:0;transform:translateX(-50%);
-    max-width:110px;max-height:102px;opacity:0;
-    transition:opacity .16s ease;
-    pointer-events:none;
+    width:var(--pose-width);height:auto;opacity:0;
+    transition:opacity .28s ease;pointer-events:none;
   }
+  /* 以醒着的原图定体型。根据每张照片的可见轮廓单独校准，所有姿势共用脚下的基线。 */
+  #miniCurious,#miniSleep{--pose-width:94px}
+  #miniLie{--pose-width:142px}
+  #miniCurl{--pose-width:126px}
+  #miniProne{--pose-width:132px}
+  #miniBack{--pose-width:180px}
+  #miniYawn{--pose-width:124px}
+  #miniStretch{--pose-width:132px}
+  #miniWalkA{--pose-width:148px}
+  #miniWalkB{--pose-width:144px}
   .mini[data-state="curious"] #miniCurious,
-  .mini[data-state="sleep"] #miniSleep{opacity:1}
-  .mini[data-state="curious"] #miniCurious{animation:catbreathe 4.4s ease-in-out infinite;transform-origin:50% 100%}
-  .mini[data-state="sleep"] #miniSleep{animation:catbreathe 5.8s ease-in-out infinite;transform-origin:50% 100%}
-  @keyframes catbreathe{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(1.014,.986)}}
+  .mini[data-state="squint"] #miniSleep,
+  .mini[data-state="rouse"] #miniLie,
+  .mini[data-state="sleep-curl"] #miniCurl,
+  .mini[data-state="sleep-prone"] #miniProne,
+  .mini[data-state="sleep-back"] #miniBack,
+  .mini[data-state="yawn"] #miniYawn,
+  .mini[data-state="stretch"] #miniStretch{opacity:1}
+  #miniCurious,#miniSleep,#miniLie,#miniProne,#miniYawn,#miniStretch{filter:url(#mini-slate)}
+  .mini[data-state="walk"] #miniWalkA{animation:walk-frame-a .56s steps(1,end) infinite}
+  .mini[data-state="walk"] #miniWalkB{animation:walk-frame-b .56s steps(1,end) infinite}
+  .mini[data-state="walk"][data-direction="left"] .mini-pose{transform:scaleX(-1)}
+  .mini[data-state="yawn"] .mini-pose{animation:mini-yawn 1.8s ease-in-out}
+  .mini[data-state="stretch"] .mini-pose{animation:mini-stretch 2.4s ease-in-out}
+  .mini[data-phase="peek"] .mini-pose{animation:mini-peek 1.65s ease-in-out}
+  .mini[data-phase="lower"] .mini-pose{animation:mini-lower .72s ease-in-out both}
+  .mini[data-phase="tuck"] .mini-pose{animation:mini-tuck .85s ease-in-out both}
+  .mini[data-phase="settle"] .mini-pose{animation:mini-settle .7s ease-out both}
+  .mini[data-phase="settle"][data-state="sleep-back"] .mini-pose{animation-name:mini-roll}
+  .mini[data-phase="blink"]{--blink-time:1s;--blink-repeat:1}
+  .mini[data-phase="doze"]{--blink-time:2.7s;--blink-repeat:1}
+  .mini[data-phase="blink"][data-hover="true"]{--blink-time:.5s;--blink-repeat:2}
+  .mini[data-phase="doze"][data-hover="true"] #miniCurious{opacity:1}
+  .mini[data-phase="doze"][data-hover="true"] #miniSleep{opacity:0}
+  .mini[data-phase="doze"][data-hover="true"] .mini-pose{animation:mini-look-up .9s ease-in-out}
+  .mini[data-phase="rest"][data-hover="true"] .mini-pose{animation:mini-look-up 1.2s ease-in-out}
+  .mini:is([data-phase="blink"],[data-phase="doze"]):not([data-phase="doze"][data-hover="true"]) #miniCurious{
+    --blink-open:1;--blink-closed:0;animation:mini-blink var(--blink-time) ease-in-out var(--blink-repeat)
+  }
+  .mini:is([data-phase="blink"],[data-phase="doze"]):not([data-phase="doze"][data-hover="true"]) #miniSleep{
+    --blink-open:0;--blink-closed:1;animation:mini-blink var(--blink-time) ease-in-out var(--blink-repeat)
+  }
+  @keyframes catbreathe{0%,100%{transform:scale(1)}50%{transform:scale(1.014,.986)}}
+  @keyframes walk-frame-a{0%,100%{opacity:1}50%{opacity:0}}
+  @keyframes walk-frame-b{0%,100%{opacity:0}50%{opacity:1}}
+  @keyframes mini-yawn{0%,100%{transform:none}44%,59%{transform:scaleY(1.08)}}
+  @keyframes mini-stretch{0%,100%{transform:none}45%,67%{transform:scale(1.065,.94)}}
+  @keyframes mini-peek{0%,100%{transform:none}29%,55%{transform:translateY(-2px) rotate(-5deg)}}
+  @keyframes mini-blink{0%,18%,91%,100%{opacity:var(--blink-open)}39%,64%{opacity:var(--blink-closed)}}
+  @keyframes mini-look-up{0%,100%{transform:none}35%,58%{transform:translateY(-3px) scaleY(1.08)}}
+  @keyframes mini-lower{0%{transform:none}38%{transform:scaleY(.96)}100%{transform:scale(1.04,.76)}}
+  @keyframes mini-tuck{0%{transform:scaleY(1.08)}45%{transform:translateX(2px) scale(.97,.96)}100%{transform:scale(1.02,.9)}}
+  @keyframes mini-settle{0%{transform:translateY(-2px) scaleY(1.06)}58%{transform:scaleY(.96)}100%{transform:none}}
+  @keyframes mini-roll{0%{transform:translateY(-3px) skewX(-6deg) scaleY(1.2)}65%{transform:scaleY(.96)}100%{transform:none}}
+  @media (prefers-reduced-motion: reduce){
+    #app.collapsed .mini-stage,.mini[data-state] .mini-pose,.mini[data-state] .mini-cat{animation:none}
+    .mini,.mini-cat{transition:none}
+  }
   .mini-badge{
-    position:absolute;top:10px;right:12px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;
+    position:absolute;top:10px;right:calc(50% - 51px);min-width:22px;height:22px;padding:0 6px;border-radius:11px;
     background:linear-gradient(135deg,#f0a58e,#e4886f);color:#fff;font-size:11.5px;font-weight:700;
     display:grid;place-items:center;box-shadow:0 3px 7px rgba(220,130,105,.4);
   }
@@ -289,6 +350,7 @@
 
   /* 宽窗口时左右分栏 */
   #app.wide #todayGroups{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;align-items:start}
+  #app.wide #todayGroups .group:last-child:nth-child(odd){grid-column:1/-1}
 
   /* ---------- pet bubble ---------- */
   .pet-bubble{
@@ -317,7 +379,9 @@
   }
   @keyframes rise{from{transform:translateY(10px) scale(.96);opacity:.6}to{transform:none;opacity:1}}
   .reminder-pets{display:flex;justify-content:center;align-items:flex-end;margin-bottom:2px}
-  .reminder-pets .pet.cat-photo{height:66px;width:auto;animation:none;filter:drop-shadow(0 3px 5px rgba(70,60,50,.3))}
+  .pet{flex:none;display:block;line-height:0}
+  .pet svg{display:block;overflow:visible;filter:drop-shadow(0 1.5px 2px rgba(130,100,70,.28))}
+  .reminder-pets .pet.cat-photo{height:66px;width:auto;animation:none;filter:url(#mini-slate) drop-shadow(0 3px 5px rgba(70,60,50,.3))}
   .reminder-pets .pet.dog svg{width:70px;height:70px}
   .reminder-pets .pet.dog{margin-left:-16px}
   .reminder-title{font-size:15px;font-weight:700;margin-top:4px}
@@ -331,6 +395,7 @@
     flex:1.2;background:linear-gradient(135deg,#a6bd95,#86b077);color:#fff;
     box-shadow:0 3px 9px rgba(130,170,110,.3);
   }
+  .reminder-actions button[data-act="snooze"]{flex:1.6;white-space:nowrap}
   .reminder-actions button:hover{filter:brightness(.98)}
   .reminder-actions button.primary:hover{filter:brightness(1.05)}
 
@@ -374,22 +439,37 @@
 <body>
 <div id="app">
   <div id="errbar"></div>
+  <!-- 校准偏暖的动作原图，保留金色眼睛和哈欠时的暖色细节。 -->
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <filter id="mini-slate" color-interpolation-filters="sRGB">
+      <feColorMatrix values=".63 .89 -1.02 0 0   0 .93 -.25 0 0   .06 -.06 .79 0 0   0 0 0 1 0"/>
+    </filter>
+  </svg>
 
-  <!-- 收起态：趴着的猫（悬停眨眼 / 久留飞机耳） -->
+  <!-- 收起态：用宠物照片播放待机与悬停动作 -->
   <div class="mini" id="mini" data-state="curious" title="点击展开 · 拖动移动">
-    <div class="mini-stage">
-      <img class="mini-cat" id="miniCurious" src="assets/cat-curious.png" alt="">
-      <img class="mini-cat" id="miniSleep" src="assets/cat-sleep.png" alt="">
+    <div class="mini-content">
+      <div class="mini-stage">
+        <div class="mini-pose">
+          <img class="mini-cat" id="miniCurious" src="assets/cat-curious.png" alt="" draggable="false">
+          <img class="mini-cat" id="miniSleep" src="assets/cat-sleep.png" alt="" draggable="false">
+          <img class="mini-cat" id="miniLie" src="assets/cat-lie.png" alt="" draggable="false">
+          <img class="mini-cat" id="miniCurl" src="assets/cat-sleep-curl.png" alt="" draggable="false">
+          <img class="mini-cat" id="miniProne" src="assets/cat-sleep-prone.png" alt="" draggable="false">
+          <img class="mini-cat" id="miniBack" src="assets/cat-sleep-back.png" alt="" draggable="false">
+          <img class="mini-cat" id="miniYawn" src="assets/cat-yawn.png" alt="" draggable="false">
+          <img class="mini-cat" id="miniStretch" src="assets/cat-stretch.png" alt="" draggable="false">
+          <img class="mini-cat" id="miniWalkA" src="assets/cat-walk-a.png" alt="" draggable="false">
+          <img class="mini-cat" id="miniWalkB" src="assets/cat-walk-b.png" alt="" draggable="false">
+        </div>
+      </div>
+      <div class="mini-badge" id="miniBadge">0</div>
     </div>
-    <div class="mini-badge" id="miniBadge">0</div>
   </div>
 
   <div class="card">
     <div class="topbar" id="dragHandle">
-      <div class="pets">
-        <img class="pet cat-photo" src="assets/cat-sit.png" alt="">
-        <div class="pet dog" data-pet="dog"></div>
-      </div>
+      <img class="header-cat-photo" src="assets/cat-sunglasses.jpg" alt="戴墨镜的灰猫" draggable="false">
       <div class="head-info">
         <div class="head-date" id="headerDate">--</div>
         <div class="head-progress" id="headerProgress">今日完成 0 / 0</div>
@@ -409,18 +489,15 @@
     <div class="body" id="bodyScroll">
       <section class="view active" id="view-today">
         <div class="composer">
-          <div class="seg">
-            <button data-act="section" data-section="study" class="on">学习</button>
-            <button data-act="section" data-section="work">工作</button>
-          </div>
-          <input id="todoInput" type="text" maxlength="120" placeholder="记一件小事，回车添加">
+          <div class="seg"></div>
+          <input id="todoInput" type="text" maxlength="120" placeholder="记一件小事">
           <button class="add-btn" data-act="add" title="添加">+</button>
         </div>
         <div id="todayGroups"></div>
       </section>
 
       <section class="view" id="view-history">
-        <div class="history-tip">过去的待办会按天归档在这里</div>
+        <div class="history-tip">已完成的待办按完成日期归档</div>
         <div id="historyList"></div>
       </section>
 
@@ -440,13 +517,26 @@
         </select>
       </label>
       <span class="foot-item" id="drinkCount">💧 0</span>
+      <label class="foot-item" title="收起面板后生效">桌宠大小
+        <select id="petSizeSelect">
+          <option value="75">75%</option>
+          <option value="100">100%</option>
+          <option value="150">150%</option>
+        </select>
+      </label>
+      <label class="foot-item" title="待办面板无操作时自动收起">自动收起
+        <select id="idleCollapseSelect">
+          <option value="30">30 秒</option>
+          <option value="60">1 分钟</option>
+        </select>
+      </label>
       <span class="foot-item report-hint">周报 · 周五 12:00</span>
     </div>
   </div>
 
   <div class="rs rs-r" data-resize="r"></div>
-  <div class="rs rs-b" data-resize="b"></div>
-  <div class="rs rs-br" data-resize="br" title="拖动调整大小"></div>
+  <div class="rs rs-b" data-resize="b" title="拖动调整高度上限"></div>
+  <div class="rs rs-br" data-resize="br" title="拖动调整宽度和高度上限"></div>
 
   <div class="reminder" id="reminder">
     <div class="reminder-card">
@@ -459,6 +549,7 @@
       <div class="reminder-actions">
         <button class="primary" data-act="dismiss-reminder">喝口水 ✓</button>
         <button data-act="snooze">10 分钟后再提醒</button>
+        <button data-act="skip-reminder">先不喝</button>
       </div>
     </div>
   </div>
@@ -472,10 +563,15 @@
 
   /* ================= 基础工具 ================= */
   var DEFAULT_SIZE = { w: 396, h: 600 };
-  var MIN_SIZE = { w: 340, h: 420 };
+  var MIN_SIZE = { w: 340, h: 300 };
   var MAX_SIZE = { w: 900, h: 1200 };
-  var COLLAPSED = { w: 126, h: 126 };
+  var PET_SCALES = [75, 100, 150];
+  var DEFAULT_PET_SCALE = 100;
+  var DEFAULT_IDLE_COLLAPSE_SECONDS = 30;
+  var IDLE_COLLAPSE_OPTIONS = [DEFAULT_IDLE_COLLAPSE_SECONDS, 60];
   var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  var SECTIONS = { study: '学习', work: '工作', life: '生活' };
+  var sectionKeys = Object.keys(SECTIONS);
 
   function $(sel, root) { return (root || document).querySelector(sel); }
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
@@ -501,12 +597,17 @@
   }
 
   /* ================= 原生桥 ================= */
-  var hasBridge = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.bridge);
+  var nativeBridge = window.desktopBridge ||
+    (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.bridge);
 
   function post(action, payload) {
     var msg = Object.assign({ action: action }, payload || {});
-    if (hasBridge) {
-      try { window.webkit.messageHandlers.bridge.postMessage(msg); return; } catch (e) {}
+    if (nativeBridge) {
+      try {
+        if (window.desktopBridge) window.desktopBridge.post(msg);
+        else nativeBridge.postMessage(msg);
+      } catch (e) { fail('无法与桌面应用通信。'); }
+      return;
     }
     if (action === 'save') {
       try { localStorage.setItem('pettodo.data', msg.data); } catch (e) {}
@@ -559,6 +660,11 @@
       w: clampInt(sz.w, MIN_SIZE.w, MAX_SIZE.w, DEFAULT_SIZE.w),
       h: clampInt(sz.h, MIN_SIZE.h, MAX_SIZE.h, DEFAULT_SIZE.h)
     };
+    if (PET_SCALES.indexOf(s.settings.petScale) === -1) s.settings.petScale = DEFAULT_PET_SCALE;
+    if (!IDLE_COLLAPSE_OPTIONS.includes(s.settings.idleCollapseSeconds)) {
+      s.settings.idleCollapseSeconds = DEFAULT_IDLE_COLLAPSE_SECONDS;
+    }
+    if (!sectionKeys.includes(s.settings.section)) s.settings.section = 'study';
     if (!Array.isArray(s.settings.folded)) s.settings.folded = [];
     // 清理指向不存在父任务的孤儿项
     var ids = {};
@@ -568,9 +674,10 @@
     return s;
   }
 
-  var S = normalize(window.__STORE__ || null);
+  var startup = window.desktopBridge ? window.desktopBridge.load() : null;
+  var S = normalize(startup ? JSON.parse(startup.json) : window.__STORE__);
   try {
-    if (!window.__STORE__) {
+    if (!nativeBridge) {
       var cached = localStorage.getItem('pettodo.data');
       if (cached) S = normalize(JSON.parse(cached));
     }
@@ -647,9 +754,19 @@
   var todoDrag = null;
   var suppressClickUntil = 0;
 
+  // 仅改变展示日期，保留原任务日期和父子关系，避免每天改写旧数据。
+  function displayDay(t, today) {
+    if (!t.done) return today;
+    if (t.doneAt) {
+      var completed = new Date(t.doneAt);
+      if (!isNaN(completed.getTime())) return dayKey(completed);
+    }
+    return t.day || today;
+  }
+
   function todayTodos() {
     var k = dayKey(new Date());
-    return S.todos.filter(function (t) { return t.day === k; });
+    return S.todos.filter(function (t) { return displayDay(t, k) === k; });
   }
 
   function renderHeader() {
@@ -816,18 +933,17 @@
 
   function renderToday() {
     var list = todayTodos();
-    var sections = [['study', '学习', '#7c8fd9'], ['work', '工作', '#e9964e']];
     var html = '';
-    sections.forEach(function (sec) {
-      var items = list.filter(function (t) { return t.section === sec[0]; });
+    sectionKeys.forEach(function (sec) {
+      var items = list.filter(function (t) { return t.section === sec; });
       var roots = rootsOf(items);
       roots.sort(sortItems);
       var stats = listStats(items);
       html += '<div class="group">' +
-        '<div class="group-head"><i class="dot" style="background:' + sec[2] + '"></i>' +
-        '<span>' + sec[1] + '</span><span class="gcount">' + stats.done + ' / ' + stats.total + '</span></div>' +
+        '<div class="group-head"><i class="dot" style="background:var(--' + sec + ')"></i>' +
+        '<span>' + SECTIONS[sec] + '</span><span class="gcount">' + stats.done + ' / ' + stats.total + '</span></div>' +
         (items.length ? roots.map(function (t) { return renderNode(t, items, 0, true); }).join('') :
-          '<div class="empty">还没有' + sec[1] + '待办，加一件试试</div>') +
+          '<div class="empty">还没有' + SECTIONS[sec] + '待办，加一件试试</div>') +
         '</div>';
     });
     $('#todayGroups').innerHTML = html;
@@ -838,14 +954,15 @@
     var todayK = dayKey(new Date());
     var byDay = {};
     S.todos.forEach(function (t) {
-      if (t.day === todayK) return;
-      if (!byDay[t.day]) byDay[t.day] = [];
-      byDay[t.day].push(t);
+      var day = displayDay(t, todayK);
+      if (day === todayK) return;
+      if (!byDay[day]) byDay[day] = [];
+      byDay[day].push(t);
     });
     var days = Object.keys(byDay).sort().reverse();
     if (!days.length) {
       $('#historyList').innerHTML =
-        '<div class="empty big">还没有历史待办<br><span>过了今天，未完成的也会归档到这里</span></div>';
+        '<div class="empty big">还没有历史待办<br><span>未完成的待办会留在「今日」</span></div>';
       return;
     }
     var html = '';
@@ -904,6 +1021,8 @@
 
   function renderFooter() {
     $('#reminderSelect').value = String(S.settings.reminder);
+    $('#petSizeSelect').value = String(S.settings.petScale);
+    $('#idleCollapseSelect').value = String(S.settings.idleCollapseSeconds);
     var todayK = dayKey(new Date());
     if (!S.meta.drinks || S.meta.drinks.day !== todayK) S.meta.drinks = { day: todayK, n: 0 };
     $('#drinkCount').textContent = '💧 ' + S.meta.drinks.n;
@@ -940,12 +1059,14 @@
     $('#bodyScroll').scrollTop = 0;
   }
 
-  function setSection(sec) {
+  function setSection(sec, silent) {
     S.settings.section = sec;
-    save();
     document.querySelectorAll('.seg button').forEach(function (b) {
       b.classList.toggle('on', b.dataset.section === sec);
+      b.setAttribute('aria-pressed', b.dataset.section === sec);
     });
+    if (silent) return;
+    save();
     $('#todoInput').focus();
   }
 
@@ -957,7 +1078,7 @@
     var todo = {
       id: uid(),
       text: text,
-      section: S.settings.section === 'work' ? 'work' : 'study',
+      section: S.settings.section,
       day: dayKey(new Date()),
       parentId: null,
       order: Date.now(),
@@ -1025,12 +1146,8 @@
     if (idx < 0) return;
 
     var target = S.todos[idx];
-    var ids = [id];
-    (function walk(pid) {
-      S.todos.forEach(function (t) {
-        if (t.parentId === pid) { ids.push(t.id); walk(t.id); }
-      });
-    })(id);
+    var ids = visibleSubtree(target, dayKey(new Date()));
+    var detached = detachOtherDays(ids);
 
     var removed = [];
     ids.forEach(function (rid) {
@@ -1051,6 +1168,7 @@
       removed.sort(function (a, b) { return a.idx - b.idx; }).forEach(function (r) {
         S.todos.splice(Math.min(r.idx, S.todos.length), 0, r.item);
       });
+      detached.forEach(function (r) { r.item.parentId = r.parentId; });
       save();
       render();
       toast('已恢复');
@@ -1102,14 +1220,27 @@
     });
   }
 
-  function subtreeIds(rootId) {
-    var out = [rootId];
+  // 跨天后，父子任务可能分属不同页面。只操作同一展示日期的子树。
+  function visibleSubtree(root, today) {
+    var day = displayDay(root, today);
+    var out = [root.id];
     (function walk(pid) {
       S.todos.forEach(function (t) {
-        if (t.parentId === pid) { out.push(t.id); walk(t.id); }
+        if (t.parentId === pid && displayDay(t, today) === day) { out.push(t.id); walk(t.id); }
       });
-    })(rootId);
+    })(root.id);
     return out;
+  }
+
+  function detachOtherDays(ids) {
+    var detached = [];
+    S.todos.forEach(function (t) {
+      if (ids.includes(t.parentId) && !ids.includes(t.id)) {
+        detached.push({ item: t, parentId: t.parentId });
+        t.parentId = null;
+      }
+    });
+    return detached;
   }
 
   function isInSubtree(node, root) {
@@ -1126,46 +1257,43 @@
     var dragged = byId(dragId);
     var target = byId(targetId);
     if (!dragged || !target || dragged.id === target.id) return;
-    if (dragged.day !== target.day) return;
+    var today = dayKey(new Date());
+    var day = displayDay(dragged, today);
+    if (day !== displayDay(target, today)) return;
     if (isInSubtree(target, dragged)) return;
 
-    var oldParent = dragged.parentId || null;
-    var oldDay = dragged.day;
-    var oldSection = dragged.section;
-
-    var newParentId, newSection, newDay;
-    if (mode === 'into') {
-      if (depthOf(target) + 1 > 4) return;
-      newParentId = target.id;
-      newSection = target.section;
-      newDay = target.day;
-    } else {
-      newParentId = target.parentId || null;
-      newSection = target.section;
-      newDay = target.day;
+    var pool = S.todos.filter(function (t) { return displayDay(t, today) === day; });
+    var visibleIds = new Set(pool.map(function (t) { return t.id; }));
+    function parentInView(t) { return visibleIds.has(t.parentId) ? t.parentId : null; }
+    function siblings(section, parentId) {
+      return pool.filter(function (t) {
+        return t.section === section && parentInView(t) === parentId;
+      }).sort(parentId ? sortByCreated : sortItems);
     }
+    if (mode === 'into' && depthOf(target) + 1 > 4) return;
+    var oldParent = parentInView(dragged);
+    var newParentId = mode === 'into' ? target.id : parentInView(target);
 
     // 旧分组重新编号
-    var oldPool = S.todos.filter(function (t) {
-      return t.day === oldDay && t.section === oldSection && (t.parentId || null) === oldParent;
-    });
-    oldPool.sort(oldParent ? sortByCreated : sortItems);
+    var oldPool = siblings(dragged.section, oldParent);
     var oi = oldPool.indexOf(dragged);
     if (oi >= 0) oldPool.splice(oi, 1);
     oldPool.forEach(function (t, i) { t.order = i; });
 
-    // 移动整棵子树（分区/日期跟随目标）
-    dragged.parentId = newParentId;
-    subtreeIds(dragged.id).forEach(function (id) {
-      var t = byId(id);
-      if (t) { t.section = newSection; t.day = newDay; }
-    });
+    // 同组排序不改原日期。挂到新父项下时，保留同步所需的同日同分类约束。
+    if (oldParent !== newParentId || dragged.section !== target.section) {
+      var ids = visibleSubtree(dragged, today);
+      if (dragged.section !== target.section || (newParentId && dragged.day !== target.day)) detachOtherDays(ids);
+      dragged.parentId = newParentId;
+      ids.forEach(function (id) {
+        var t = byId(id);
+        t.section = target.section;
+        if (newParentId) t.day = target.day;
+      });
+    }
 
     // 新分组定位
-    var destPool = S.todos.filter(function (t) {
-      return t.day === newDay && t.section === newSection && (t.parentId || null) === newParentId;
-    });
-    destPool.sort(dragged.parentId ? sortByCreated : sortItems);
+    var destPool = siblings(target.section, newParentId);
     var di = destPool.indexOf(dragged);
     if (di >= 0) destPool.splice(di, 1);
 
@@ -1227,8 +1355,9 @@
       if (over && over !== todoDrag.el) {
         var dragged = byId(todoDrag.id);
         var target = byId(over.dataset.id);
+        var today = dayKey(new Date());
         if (dragged && target &&
-            dragged.day === target.day &&
+            displayDay(dragged, today) === displayDay(target, today) &&
             !isInSubtree(target, dragged)) {
           var r = over.getBoundingClientRect();
           var ratio = (e.clientY - r.top) / Math.max(1, r.height);
@@ -1298,26 +1427,77 @@
   }
 
   /* ================= 收起 / 展开 ================= */
+  var lastPanelHeight = null;
+  var idleCollapseTimer;
+
+  function resetIdleCollapse() {
+    clearTimeout(idleCollapseTimer);
+    if (S.collapsed) return;
+    idleCollapseTimer = setTimeout(function () {
+      if (dragging || resizing || todoDrag || $('#reminder').classList.contains('show')) {
+        resetIdleCollapse();
+        return;
+      }
+      collapse();
+    }, S.settings.idleCollapseSeconds * 1000);
+  }
+
+  function fitPanelHeight() {
+    if (S.collapsed || resizing) return;
+    var card = $('.card');
+    var body = $('#bodyScroll');
+    var activeView = $('.view.active', body);
+    if (!activeView) return;
+
+    // Measure the active view itself: the scroll area's height includes any empty space.
+    var bodyStyle = getComputedStyle(body);
+    var windowInsets = card.offsetTop * 2 + card.clientTop * 2;
+    var naturalHeight = windowInsets + body.offsetTop + activeView.offsetHeight + $('.footer').offsetHeight +
+      parseFloat(bodyStyle.paddingTop) + parseFloat(bodyStyle.paddingBottom);
+    var height = clampInt(Math.ceil(naturalHeight), MIN_SIZE.h, S.settings.size.h, MIN_SIZE.h);
+    if (height === lastPanelHeight) return;
+    lastPanelHeight = height;
+    post('resize', { w: S.settings.size.w, h: height, animate: false });
+  }
+
+  function resizeForMode(animate) {
+    if (S.collapsed) {
+      var scale = S.settings.petScale;
+      $('#mini').style.setProperty('--pet-scale', String(scale / 100));
+      post('resizePet', { scale: scale, animate: animate });
+    } else {
+      lastPanelHeight = null;
+      fitPanelHeight();
+    }
+  }
+
   function collapse() {
     if (S.collapsed) return;
     S.collapsed = true;
+    clearTimeout(idleCollapseTimer);
     save();
     app.classList.add('collapsed');
     app.classList.remove('wide');
-    post('resize', { w: COLLAPSED.w, h: COLLAPSED.h, animate: true });
+    resizeForMode(true);
     renderMini();
-    setMiniState('curious');
+    refreshMiniIdle();
   }
 
-  function expand() {
-    if (!S.collapsed) return;
+  function expand(sleepPose) {
+    if (!S.collapsed) {
+      resetIdleCollapse();
+      return;
+    }
+    miniResumeSleepPose = sleepPose || null;
     S.collapsed = false;
+    resetIdleCollapse();
     save();
     app.classList.remove('collapsed');
-    post('resize', { w: S.settings.size.w, h: S.settings.size.h, animate: true });
     applyWide();
+    resizeForMode(false);
     setTimeout(function () { renderHeader(); }, 200);
-    setMiniState('curious');
+    miniHovered = false;
+    refreshMiniIdle();
   }
 
   /* ================= 周报 ================= */
@@ -1345,34 +1525,27 @@
     });
     if (!done.length && !open.length) return null;
 
-    var study = done.filter(function (t) { return t.section === 'study'; });
-    var work = done.filter(function (t) { return t.section === 'work'; });
-    function byTime(a, b) { return new Date(a.doneAt) - new Date(b.doneAt); }
-    study.sort(byTime);
-    work.sort(byTime);
+    done.sort(function (a, b) { return new Date(a.doneAt) - new Date(b.doneAt); });
+    var stats = { total: done.length };
+    var groups = sectionKeys.map(function (key) {
+      var items = done.filter(function (t) { return t.section === key; });
+      stats[key] = items.length;
+      return { title: SECTIONS[key], items: items };
+    });
 
     var lines = [];
     lines.push('# ' + (isManual ? '近 7 天周报' : '本周周报') + '（' + shortDate(start) + ' - ' + shortDate(new Date(end.getTime() - 86400000)) + '）');
     lines.push('');
-    lines.push('本周完成 **' + done.length + '** 项待办：学习 ' + study.length + ' 项，工作 ' + work.length + ' 项。');
-    lines.push('');
-    lines.push('## 学习');
-    if (!study.length) {
-      lines.push('- 本周暂无完成记录');
-    } else {
-      study.forEach(function (t, i) {
+    lines.push('本周完成 **' + done.length + '** 项待办：' + groups.map(function (group) {
+      return group.title + ' ' + group.items.length + ' 项';
+    }).join('，') + '。');
+    groups.forEach(function (group) {
+      lines.push('', '## ' + group.title);
+      if (!group.items.length) lines.push('- 本周暂无完成记录');
+      group.items.forEach(function (t, i) {
         lines.push((i + 1) + '. ' + (depthOf(t) ? '↳ ' : '') + t.text + '（' + shortDate(new Date(t.doneAt)) + '）');
       });
-    }
-    lines.push('');
-    lines.push('## 工作');
-    if (!work.length) {
-      lines.push('- 本周暂无完成记录');
-    } else {
-      work.forEach(function (t, i) {
-        lines.push((i + 1) + '. ' + (depthOf(t) ? '↳ ' : '') + t.text + '（' + shortDate(new Date(t.doneAt)) + '）');
-      });
-    }
+    });
     if (open.length) {
       lines.push('');
       lines.push('## 还在进行中');
@@ -1391,7 +1564,7 @@
       title: isManual ? '近 7 天周报' : '周报 ' + shortDate(start) + ' - ' + shortDate(new Date(end.getTime() - 86400000)),
       range: shortDate(start) + ' ~ ' + shortDate(new Date(end.getTime() - 86400000)),
       markdown: lines.join('\n'),
-      stats: { total: done.length, study: study.length, work: work.length }
+      stats: stats
     };
   }
 
@@ -1496,53 +1669,210 @@
   }
   window.__reminder = showReminder;
 
-  // 原生悬停检测（应用不在前台时也生效）
-  window.__miniHover = function (over) {
-    if (!S.collapsed) return;
-    setMiniState(over ? 'sleep' : 'curious');
-  };
-
   function hideReminder() {
     clearTimeout(reminderTimer);
     $('#reminder').classList.remove('show');
+    resetIdleCollapse();
   }
 
-  function dismissReminder() {
+  function finishReminder(action) {
     hideReminder();
-    var k = dayKey(new Date());
-    if (!S.meta.drinks || S.meta.drinks.day !== k) S.meta.drinks = { day: k, n: 0 };
-    S.meta.drinks.n += 1;
-    save();
-    renderFooter();
-    toast('咕嘟咕嘟，补水成功 💧');
+    if (action === 'dismiss-reminder') {
+      var k = dayKey(new Date());
+      if (S.meta.drinks.day !== k) S.meta.drinks = { day: k, n: 0 };
+      S.meta.drinks.n += 1;
+      renderFooter();
+    } else if (action === 'snooze') {
+      post('snooze', { minutes: 10 });
+    }
+    collapse();
   }
 
-  function snoozeReminder() {
-    hideReminder();
-    post('snooze', { minutes: 10 });
-    toast('好，10 分钟后再叫你');
+  /* ================= 收起态小猫作息 ================= */
+  var MINI_SLEEP_POSES = ['sleep-curl', 'sleep-prone', 'sleep-back'];
+  var miniSleepIndex = Math.floor(Math.random() * MINI_SLEEP_POSES.length);
+  var miniReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var miniHovered = false;
+  var miniIdleTimer;
+  var miniNext = null;
+  var miniDue = 0;
+  var miniPhase = 'awake';
+  var miniSleepPose = MINI_SLEEP_POSES[miniSleepIndex];
+  var miniResumeSleepPose = null;
+  var miniTravelID = 0;
+  var miniTravelDone = null;
+  var miniNeedsRest = false;
+
+  function canPlayMiniIdle() {
+    return S.collapsed && (!miniHovered || miniResumeSleepPose) && !miniDrag && !document.hidden && !miniReducedMotion.matches;
   }
 
-  /* ================= 收起态猫的三个状态 ================= */
-  function setMiniState(state) {
+  function renderMiniPose() {
     var mini = $('#mini');
-    if (mini && mini.dataset.state !== state) mini.dataset.state = state;
+    mini.dataset.phase = miniPhase;
+    mini.dataset.hover = String(miniHovered);
+    if (miniPhase === 'sleeping' || miniPhase === 'settle') mini.dataset.state = miniSleepPose;
+    else if (['walk', 'rouse', 'yawn', 'stretch'].includes(miniPhase)) mini.dataset.state = miniPhase;
+    else if (miniPhase === 'rest' || miniPhase === 'tuck') mini.dataset.state = 'rouse';
+    else if (miniPhase === 'lower') mini.dataset.state = 'squint';
+    else mini.dataset.state = miniHovered ? 'squint' : 'curious';
   }
+
+  function scheduleMini(next, delay) {
+    clearTimeout(miniIdleTimer);
+    miniNext = next;
+    miniDue = performance.now() + delay;
+    if (canPlayMiniIdle()) {
+      miniIdleTimer = setTimeout(function () {
+        miniNext = null;
+        if (canPlayMiniIdle()) next();
+      }, delay);
+    }
+  }
+
+  function setMiniPhase(phase, next, delay) {
+    miniPhase = phase;
+    renderMiniPose();
+    scheduleMini(next, delay);
+  }
+
+  function finishMiniTravel(next) {
+    miniTravelDone = null;
+    if (canPlayMiniIdle()) next();
+  }
+
+  function startMiniTravel(kind, next) {
+    if (!canPlayMiniIdle()) return;
+    var id = ++miniTravelID;
+    var done = function () { finishMiniTravel(next); };
+    miniTravelDone = done;
+    post('petTravel', { id: id, kind: kind });
+    // 裸浏览器没有原生窗口。回调缺失也不会卡住作息。
+    scheduleMini(done, nativeBridge ? 16000 : (kind === 'patrol' ? 4600 : 600));
+  }
+
+  function stopMiniTravel() {
+    if (!miniTravelDone) return;
+    miniTravelDone = null;
+    post('petStop');
+  }
+
+  window.__petTravel = function (id, direction) {
+    if (id !== miniTravelID || !miniTravelDone) return;
+    if (direction === 'left' || direction === 'right') {
+      $('#mini').dataset.direction = direction;
+      miniPhase = 'walk';
+      renderMiniPose();
+    } else {
+      miniTravelDone();
+    }
+  };
+
+  function sleepMini() {
+    miniNeedsRest = false;
+    miniResumeSleepPose = null;
+    setMiniPhase('sleeping', rouseMini, 65000 + Math.random() * 25000);
+  }
+
+  function settleMini() {
+    if (miniResumeSleepPose) {
+      miniSleepPose = miniResumeSleepPose;
+    } else {
+      miniSleepPose = MINI_SLEEP_POSES[miniSleepIndex];
+      miniSleepIndex = (miniSleepIndex + 1) % MINI_SLEEP_POSES.length;
+    }
+    setMiniPhase('settle', sleepMini, 700);
+  }
+
+  function prepareMiniBed() {
+    setMiniPhase('lower', function () { setMiniPhase('tuck', settleMini, 850); }, 720);
+  }
+
+  function seekMiniBed() {
+    miniNeedsRest = true;
+    startMiniTravel('bed', function () { setMiniPhase('doze', prepareMiniBed, 2700); });
+  }
+
+  function rouseMini() {
+    setMiniPhase('rouse', yawnMini, 550);
+  }
+
+  function yawnMini() {
+    setMiniPhase('yawn', stretchMini, 1800);
+  }
+
+  function stretchMini() {
+    setMiniPhase('stretch', awaitMiniPlay, 2400);
+  }
+
+  function awaitMiniPlay() {
+    setMiniPhase('awake', function () { setMiniPhase('blink', playMini, 1800); }, 5000 + Math.random() * 4500);
+  }
+
+  function playMini() {
+    if (Math.random() < .55) {
+      startMiniTravel('patrol', function () {
+        setMiniPhase('peek', windDownMini, 4400);
+      });
+    } else {
+      setMiniPhase('peek', windDownMini, 5400);
+    }
+  }
+
+  function windDownMini() {
+    setMiniPhase('rest', seekMiniBed, 6500 + Math.random() * 3500);
+  }
+
+  function refreshMiniIdle() {
+    clearTimeout(miniIdleTimer);
+    stopMiniTravel();
+    if (S.collapsed && miniResumeSleepPose && !document.hidden && !miniDrag) {
+      if (miniReducedMotion.matches) {
+        miniSleepPose = miniResumeSleepPose;
+        sleepMini();
+      } else {
+        setMiniPhase('yawn', prepareMiniBed, 1800);
+      }
+      return;
+    }
+    miniPhase = 'awake';
+    miniNeedsRest = false;
+    renderMiniPose();
+    scheduleMini(seekMiniBed, 5000);
+  }
+
+  function setMiniHover(over) {
+    if (!S.collapsed || miniHovered === over) return;
+    miniHovered = over;
+    // 收回面板时，鼠标可能还在小猫上方。先把回笼觉的动作播完。
+    if (miniResumeSleepPose) {
+      renderMiniPose();
+      return;
+    }
+    clearTimeout(miniIdleTimer);
+    if (miniTravelDone) {
+      stopMiniTravel();
+      miniPhase = 'awake';
+      miniNext = null;
+    }
+    renderMiniPose();
+    if (over) return;
+    if (miniNext) scheduleMini(miniNext, Math.max(700, miniDue - performance.now()));
+    else scheduleMini(seekMiniBed, miniNeedsRest ? 2200 : 7000);
+  }
+
+  // 原生悬停检测（应用不在前台时也生效）。
+  window.__miniHover = setMiniHover;
 
   function bindMiniStates() {
     var mini = $('#mini');
-    if (!mini) return;
-
-    // 悬停：好奇 -> 闭眼安睡；移开：回到好奇
-    mini.addEventListener('mouseenter', function () {
-      if (!S.collapsed) return;
-      setMiniState('sleep');
+    mini.addEventListener('mouseenter', function () { setMiniHover(true); });
+    mini.addEventListener('mouseleave', function () { setMiniHover(false); });
+    document.addEventListener('visibilitychange', function () {
+      miniHovered = false;
+      refreshMiniIdle();
     });
-
-    mini.addEventListener('mouseleave', function () {
-      if (!S.collapsed) return;
-      setMiniState('curious');
-    });
+    miniReducedMotion.addEventListener('change', refreshMiniIdle);
   }
 
   /* ================= 拖拽 / 缩放窗口 ================= */
@@ -1560,7 +1890,7 @@
         resizing = {
           mode: rs.dataset.resize,
           x: e.screenX, y: e.screenY,
-          w: S.settings.size.w, h: S.settings.size.h
+          w: app.clientWidth, h: app.clientHeight
         };
         e.preventDefault();
         return;
@@ -1568,7 +1898,12 @@
 
       // 收起态：拖小猫移动窗口（轻点则视为点击）
       if (S.collapsed && e.target.closest('#mini')) {
-        miniDrag = { lastX: e.screenX, lastY: e.screenY, moved: false, total: 0 };
+        miniDrag = {
+          lastX: e.screenX, lastY: e.screenY, moved: false, total: 0,
+          sleepPose: miniPhase === 'sleeping' ? miniSleepPose : miniResumeSleepPose
+        };
+        clearTimeout(miniIdleTimer);
+        stopMiniTravel();
         e.preventDefault();
         return;
       }
@@ -1584,17 +1919,19 @@
 
     document.addEventListener('mousemove', function (e) {
       if (resizing) {
-        var w = resizing.w, h = resizing.h;
+        var w = S.settings.size.w, h = S.settings.size.h;
         if (resizing.mode.indexOf('r') >= 0) {
           w = clampInt(resizing.w + (e.screenX - resizing.x), MIN_SIZE.w, MAX_SIZE.w, resizing.w);
         }
-        if (resizing.mode.indexOf('b') >= 0) {
+        var adjustsHeight = resizing.mode.indexOf('b') >= 0 && (e.screenY !== resizing.y || resizing.adjustedHeight);
+        if (adjustsHeight) {
+          resizing.adjustedHeight = true;
           h = clampInt(resizing.h + (e.screenY - resizing.y), MIN_SIZE.h, MAX_SIZE.h, resizing.h);
         }
         if (w !== S.settings.size.w || h !== S.settings.size.h) {
           S.settings.size = { w: w, h: h };
           applyWide();
-          post('size', { w: w, h: h });
+          post('size', { w: w, h: adjustsHeight ? h : resizing.h });
         }
         return;
       }
@@ -1627,14 +1964,20 @@
         resizing = null;
         save();
         applyWide();
+        resizeForMode(false);
         post('dragEnd', {});
         return;
       }
       if (miniDrag) {
         var wasClick = !miniDrag.moved;
+        var sleepPose = miniDrag.sleepPose;
         miniDrag = null;
-        if (wasClick) expand();
-        else post('dragEnd', {});
+        if (wasClick) expand(sleepPose);
+        else {
+          miniResumeSleepPose = null;
+          post('dragEnd', {});
+          refreshMiniIdle();
+        }
         return;
       }
       if (!dragging) return;
@@ -1648,9 +1991,13 @@
         resizing = null;
         save();
         applyWide();
+        resizeForMode(false);
         post('dragEnd', {});
       }
-      miniDrag = null;
+      if (miniDrag) {
+        miniDrag = null;
+        refreshMiniIdle();
+      }
       if (dragging) {
         dragging = false;
         if (dragMoved) post('dragEnd', {});
@@ -1671,6 +2018,13 @@
 
   /* ================= 事件绑定 ================= */
   function bindEvents() {
+    app.addEventListener('contextmenu', function (e) {
+      if (!nativeBridge || e.target.closest('input, textarea, select, [contenteditable]')) return;
+      e.preventDefault();
+      if (!e.isTrusted) return;
+      post('contextMenu');
+    });
+
     document.addEventListener('click', function (e) {
       if (Date.now() < suppressClickUntil) return;
 
@@ -1712,8 +2066,9 @@
         case 'copy-report': copyReport(id); break;
         case 'export-report': exportReport(id); break;
         case 'del-report': deleteReport(id); break;
-        case 'dismiss-reminder': dismissReminder(); break;
-        case 'snooze': snoozeReminder(); break;
+        case 'dismiss-reminder':
+        case 'snooze':
+        case 'skip-reminder': finishReminder(act); break;
       }
 
       closeSubInput(e.target);
@@ -1772,6 +2127,26 @@
       else toast('已关闭定时提醒');
     });
 
+    $('#petSizeSelect').addEventListener('change', function () {
+      var scale = Number(this.value);
+      if (PET_SCALES.indexOf(scale) === -1) return;
+      S.settings.petScale = scale;
+      save();
+      toast('收起后，桌宠将显示为 ' + scale + '%');
+    });
+
+    $('#idleCollapseSelect').addEventListener('change', function () {
+      var seconds = Number(this.value);
+      if (!IDLE_COLLAPSE_OPTIONS.includes(seconds)) return;
+      S.settings.idleCollapseSeconds = seconds;
+      save();
+      resetIdleCollapse();
+    });
+
+    ['mousedown', 'mouseup', 'click', 'keydown', 'input', 'wheel'].forEach(function (event) {
+      document.addEventListener(event, resetIdleCollapse, { capture: true, passive: true });
+    });
+
     bindDrag();
     bindMiniStates();
     bindTodoDrag();
@@ -1813,18 +2188,33 @@
   // 供原生状态栏菜单调用
   window.expandApp = expand;
   window.collapseApp = collapse;
+  if (window.desktopBridge) {
+    window.desktopBridge.onEvent(function (name, detail) {
+      if (name === 'expand') expand();
+      if (name === 'petTravel') window.__petTravel(detail.id, detail.direction);
+      if (name === 'reminder') showReminder();
+      if (name === 'error') fail(detail);
+    });
+    if (startup.error) fail(startup.error);
+  }
 
   /* ================= 启动 ================= */
   function boot() {
     try {
       injectPets();
+      $('.seg').innerHTML = sectionKeys.map(function (sec) {
+        return '<button data-act="section" data-section="' + sec + '" style="--section-color:var(--' + sec + ')">' + SECTIONS[sec] + '</button>';
+      }).join('');
+      setSection(S.settings.section, true);
       bindEvents();
       if (S.collapsed) app.classList.add('collapsed');
       render();
-      post('resize', {
-        w: S.collapsed ? COLLAPSED.w : S.settings.size.w,
-        h: S.collapsed ? COLLAPSED.h : S.settings.size.h,
-        animate: false
+      refreshMiniIdle();
+      resizeForMode(false);
+      resetIdleCollapse();
+      var panelObserver = new ResizeObserver(fitPanelHeight);
+      document.querySelectorAll('.view,.footer').forEach(function (el) {
+        panelObserver.observe(el, { box: 'border-box' });
       });
       post('reminder', { minutes: S.settings.reminder });
 

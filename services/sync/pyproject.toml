@@ -1,0 +1,5 @@
+[project]
+name = "doudo-sync"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["django>=5.2,<5.3", "gunicorn>=23,<27"]

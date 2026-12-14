@@ -5,8 +5,8 @@ import QuartzCore
 // MARK: - 常量
 
 let EXPANDED_SIZE = NSSize(width: 396, height: 600)
-let COLLAPSED_SIZE = NSSize(width: 126, height: 126)
-let MIN_WINDOW = NSSize(width: 340, height: 420)
+let PET_BASE_SIZE = NSSize(width: 192, height: 126)
+let MIN_WINDOW = NSSize(width: 340, height: 300)
 let MAX_WINDOW = NSSize(width: 900, height: 1200)
 let CORNER_MARGIN: CGFloat = 24
 
@@ -76,6 +76,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     var reminderTimer: Timer?
     var reminderMinutes: Int = 30
     var storeURL: URL = dataFileURL()
+    private var petTravelTimer: Timer?
+    private var isPetCollapsed = false
 
     // MARK: 启动
 
@@ -114,7 +116,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         window.isMovableByWindowBackground = false
 
         let config = WKWebViewConfiguration()
-        config.preferences.setValue(true, forKey: "developerExtrasEnabled")
         let controller = WKUserContentController()
         controller.add(self, name: "bridge")
 
@@ -147,8 +148,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
 
     func setupStatusItem() {
-        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.title = "🐱"
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        let paw = Bundle.main.url(forResource: "tray-paw", withExtension: "png", subdirectory: "web/assets")
+            .flatMap { NSImage(contentsOf: $0) }
+            ?? NSImage(systemSymbolName: "pawprint.fill", accessibilityDescription: "任务喵")
+        paw?.size = NSSize(width: 18, height: 18)
+        paw?.isTemplate = true
+        item.button?.image = paw
+        item.button?.setAccessibilityLabel("任务喵")
         item.button?.toolTip = "任务喵"
 
         let menu = NSMenu()
@@ -168,6 +175,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     @objc func toggleWindow() {
         if window.isVisible {
+            stopPetTravel()
             window.orderOut(nil)
         } else {
             window.orderFrontRegardless()
@@ -185,6 +193,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
 
     @objc func resetPosition() {
+        stopPetTravel()
         guard let screen = NSScreen.main?.visibleFrame else { return }
         let size = window.frame.size
         let p = NSPoint(
@@ -193,6 +202,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         )
         window.setFrameOrigin(p)
         persistOrigin()
+    }
+
+    private func showContextMenu() {
+        let menu = NSMenu()
+        let quitItem = NSMenuItem(title: "退出", action: #selector(quitApp), keyEquivalent: "")
+        quitItem.target = self
+        menu.addItem(quitItem)
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
     }
 
     @objc func quitApp() {
@@ -259,6 +276,70 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         UserDefaults.standard.set([Double(o.x), Double(o.y)], forKey: "windowOrigin")
     }
 
+    // 自动走动使用当前显示器的可用区域，不写入用户拖动保存的位置。
+    private func stopPetTravel() {
+        petTravelTimer?.invalidate()
+        petTravelTimer = nil
+    }
+
+    private func startPetTravel(id: Int, kind: String) {
+        stopPetTravel()
+        let notify: (String) -> Void = { [weak self] direction in
+            self?.webView.evaluateJavaScript("window.__petTravel?.(\(id), '\(direction)')", completionHandler: nil)
+        }
+        guard isPetCollapsed, window.isVisible, let screen = window.screen ?? NSScreen.main else {
+            notify("done")
+            return
+        }
+        let area = screen.visibleFrame
+        let frame = window.frame
+        let left = area.minX + CORNER_MARGIN
+        let right = area.maxX - frame.width - CORNER_MARGIN
+        let y = max(area.minY, min(frame.minY, area.maxY - frame.height))
+        guard right > left else { notify("done"); return }
+        let start = frame.minX
+        let anchor = max(left, min(start, right))
+        let towardRight = anchor - left < right - anchor
+        let destination: CGFloat
+        switch kind {
+        case "bed": destination = towardRight ? left : right
+        case "patrol":
+            let distance = area.width / 3
+            destination = towardRight ? min(right, anchor + distance) : max(left, anchor - distance)
+        default: return
+        }
+        let distance = abs(destination - start)
+        guard distance > 2 else { notify("done"); return }
+        let duration = min(6, max(0.35, distance / 115))
+        let roundTrip = kind == "patrol"
+        let began = ProcessInfo.processInfo.systemUptime
+        var returning = false
+        notify(destination > start ? "right" : "left")
+        let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] timer in
+            guard let self, self.isPetCollapsed, self.window.isVisible else {
+                timer.invalidate()
+                return
+            }
+            let progress = (ProcessInfo.processInfo.systemUptime - began) / duration
+            let finished = progress >= (roundTrip ? 2 : 1)
+            if roundTrip && progress >= 1 && !returning {
+                returning = true
+                notify(destination > start ? "left" : "right")
+            }
+            let position = returning ? min(1, progress - 1) : min(1, progress)
+            let from = returning ? destination : start
+            let to = returning ? anchor : destination
+            let x = max(area.minX, min(from + (to - from) * position, area.maxX - frame.width))
+            self.window.setFrameOrigin(NSPoint(x: x, y: y))
+            if finished {
+                self.stopPetTravel()
+                notify("done")
+            }
+        }
+        petTravelTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
     // MARK: 提醒
 
     func scheduleReminder(minutes: Int) {
@@ -320,6 +401,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             }
 
         case "drag":
+            stopPetTravel()
             let dx = (body["dx"] as? Double) ?? 0
             let dy = (body["dy"] as? Double) ?? 0
             var origin = window.frame.origin
@@ -330,13 +412,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         case "dragEnd":
             persistOrigin()
 
+        case "petTravel":
+            guard let id = body["id"] as? Int, let kind = body["kind"] as? String else { return }
+            startPetTravel(id: id, kind: kind)
+
+        case "petStop":
+            stopPetTravel()
+
+        case "resizePet":
+            guard let scale = body["scale"] as? Int, [75, 100, 150].contains(scale) else { return }
+            stopPetTravel()
+            isPetCollapsed = true
+            let multiplier = CGFloat(scale) / 100
+            let size = NSSize(width: (PET_BASE_SIZE.width * multiplier).rounded(),
+                              height: (PET_BASE_SIZE.height * multiplier).rounded())
+            let animate = (body["animate"] as? Bool) ?? true
+            setWindowSize(size, animate: animate)
+
         case "resize":
+            stopPetTravel()
+            isPetCollapsed = false
             let w = (body["w"] as? Double) ?? Double(EXPANDED_SIZE.width)
             let h = (body["h"] as? Double) ?? Double(EXPANDED_SIZE.height)
             let animate = (body["animate"] as? Bool) ?? true
             setWindowSize(NSSize(width: w, height: h), animate: animate)
 
         case "size":
+            stopPetTravel()
+            isPetCollapsed = false
             let w = (body["w"] as? Double) ?? Double(EXPANDED_SIZE.width)
             let h = (body["h"] as? Double) ?? Double(EXPANDED_SIZE.height)
             resizeKeepingTopLeft(NSSize(width: w, height: h))
@@ -357,6 +460,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         case "snooze":
             let minutes = (body["minutes"] as? Int) ?? 10
             snooze(minutes: minutes)
+
+        case "contextMenu":
+            showContextMenu()
 
         case "quit":
             NSApp.terminate(nil)

@@ -2,3 +2,6 @@
 *.app/
 node_modules/
 /dist/
+/services/sync/.venv/
+/services/sync/**/__pycache__/
+/services/sync/db.sqlite3*

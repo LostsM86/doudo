@@ -1,0 +1,50 @@
+name: Windows checks and portable builds
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        arch: [x64, arm64]
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - if: matrix.arch == 'x64'
+        run: npm test
+      - run: npm run build:windows -- ${{ matrix.arch }}
+      - name: Verify installation from ZIP
+        shell: powershell
+        run: |
+          $destination = Join-Path $env:RUNNER_TEMP 'PetTodo install check'
+          ./scripts/install-windows.ps1 -Archive dist/PetTodo-windows-${{ matrix.arch }}.zip -InstallDirectory $destination
+          if (!(Test-Path -LiteralPath (Join-Path $destination 'PetTodo.exe') -PathType Leaf)) {
+            throw 'PetTodo.exe was not installed.'
+          }
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: PetTodo-windows-${{ matrix.arch }}
+          path: dist/PetTodo-windows-${{ matrix.arch }}.zip
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: github.ref_type == 'tag' && matrix.arch == 'x64'
+        with:
+          name: PetTodo-windows-installer
+          path: scripts/install-windows.ps1
+          if-no-files-found: error
